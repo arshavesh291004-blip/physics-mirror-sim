@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ray Optics: Spherical Mirrors</title>
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --accent: #3498db;
+            --highlight: #e74c3c;
+            --bg: #fdfdfd;
+            --text: #333;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f0f2f5;
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        h1 {
+            color: var(--primary);
+            margin-bottom: 10px;
+            font-size: 1.8rem;
+        }
+
+        .container {
+            background: var(--bg);
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            padding: 20px;
+            margin-bottom: 30px;
+            width: 95%;
+            max-width: 900px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .canvas-wrapper {
+            position: relative;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            overflow: hidden;
+            background: #fff;
+        }
+
+        canvas {
+            display: block;
+        }
+
+        .controls {
+            margin-top: 15px;
+            display: flex;
+            gap: 20px;
+            align-items: center;
+            width: 100%;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .info-panel {
+            margin-top: 10px;
+            font-size: 0.95rem;
+            color: #555;
+            background: #f8f9fa;
+            padding: 10px 20px;
+            border-radius: 6px;
+            border-left: 4px solid var(--accent);
+            width: 90%;
+            text-align: center;
+        }
+
+        button {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 1rem;
+            transition: background 0.2s;
+        }
+
+        button:hover {
+            background-color: #34495e;
+        }
+
+        input[type="range"] {
+            width: 200px;
+            cursor: pointer;
+        }
+
+        label {
+            font-weight: 600;
+            color: var(--primary);
+        }
+
+        /* Legend for clarity */
+        .legend {
+            display: flex;
+            gap: 15px;
+            font-size: 0.85rem;
+            margin-bottom: 10px;
+        }
+        .legend span {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>Concave Mirror Image Formation</h1>
+        <div class="legend">
+            <span><span class="dot" style="background:#007bff"></span> Object</span>
+            <span><span class="dot" style="background:#dc3545"></span> Image</span>
+            <span><span class="dot" style="background:#28a745"></span> Rays</span>
+        </div>
+        
+        <div class="canvas-wrapper">
+            <canvas id="concaveCanvas" width="800" height="400"></canvas>
+        </div>
+
+        <div class="info-panel" id="concaveInfo">
+            Object Position: Beyond C
+        </div>
+
+        <div class="controls">
+            <label for="concaveSlider">Object Position:</label>
+            <input type="range" id="concaveSlider" min="50" max="750" value="700">
+            <button id="btnConcave">Auto Animate</button>
+        </div>
+    </div>
+
+    <div class="container">
+        <h1>Convex Mirror Image Formation</h1>
+        
+        <div class="canvas-wrapper">
+            <canvas id="convexCanvas" width="800" height="400"></canvas>
+        </div>
+
+        <div class="info-panel" id="convexInfo">
+            Image is always Virtual, Erect, and Diminished.
+        </div>
+
+        <div class="controls">
+            <label for="convexSlider">Object Position:</label>
+            <input type="range" id="convexSlider" min="50" max="750" value="700">
+            <button id="btnConvex">Auto Animate</button>
+        </div>
+    </div>
+
+<script>
+/**
+ * GENERAL UTILITIES
+ */
+function drawArrow(ctx, fromX, fromY, toX, toY, color, width = 2) {
+    const headlen = 10; 
+    const angle = Math.atan2(toY - fromY, toX - fromX);
+
+    ctx.beginPath();
+    ctx.moveTo(fromX, fromY);
+    ctx.lineTo(toX, toY);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(toX, toY);
+    ctx.lineTo(toX - headlen * Math.cos(angle - Math.PI / 6), toY - headlen * Math.sin(angle - Math.PI / 6));
+    ctx.lineTo(toX - headlen * Math.cos(angle + Math.PI / 6), toY - headlen * Math.sin(angle + Math.PI / 6));
+    ctx.lineTo(toX, toY);
+    ctx.lineTo(toX - headlen * Math.cos(angle - Math.PI / 6), toY - headlen * Math.sin(angle - Math.PI / 6));
+    ctx.fillStyle = color;
+    ctx.fill();
+}
+
+function drawDashedLine(ctx, x1, y1, x2, y2, color) {
+    ctx.beginPath();
+    ctx.setLineDash([5, 5]);
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.setLineDash([]);
+}
+
+function drawLine(ctx, x1, y1, x2, y2, color) {
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+}
+
+function drawPoint(ctx, x, y, label, color="#333") {
+    ctx.beginPath();
+    ctx.arc(x, y, 3, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.font = "bold 14px Arial";
+    ctx.fillStyle = color;
+    ctx.fillText(label, x - 5, y + 20);
+}
+
+/**
+ * CONCAVE MIRROR SIMULATION
+ */
+const cvCanvas = document.getElementById('concaveCanvas');
+const cvCtx = cvCanvas.getContext('2d');
+const cvSlider = document.getElementById('concaveSlider');
+const cvInfo = document.getElementById('concaveInfo');
+const cvBtn = document.getElementById('btnConcave');
+
+// Physics Constants for Concave
+const cvOriginX = 700; // Pole Position (Mirror is on right)
+const cvOriginY = 200; // Principal Axis height
+const cvFocalLength = 150; 
+const cvC = cvOriginX - 2 * cvFocalLength;
+const cvF = cvOriginX - cvFocalLength;
+const objectHeight = 60;
+
+let cvAnimId = null;
+
+function drawConcave() {
+    cvCtx.clearRect(0, 0, cvCanvas.width, cvCanvas.height);
+    
+    // 1. Principal Axis
+    drawLine(cvCtx, 0, cvOriginY, 800, cvOriginY, "#aaa");
+
+    // 2. Mirror (Concave)
+    cvCtx.beginPath();
+    // Arc logic: Center is C, radius is 2*f
+    cvCtx.arc(cvOriginX - 2 * cvFocalLength, cvOriginY, 2 * cvFocalLength, -0.3, 0.3);
+    cvCtx.strokeStyle = "#2c3e50";
+    cvCtx.lineWidth = 4;
+    cvCtx.stroke();
+    
+    // Hatching (back of mirror)
+    for(let i = -0.3; i < 0.3; i+=0.05) {
+        let mx = (cvOriginX - 2*cvFocalLength) + 2*cvFocalLength * Math.cos(i);
+        let my = cvOriginY + 2*cvFocalLength * Math.sin(i);
+        drawLine(cvCtx, mx, my, mx + 10, my + 5, "#999");
+    }
+
+    // 3. Points P, F, C
+    drawPoint(cvCtx, cvOriginX, cvOriginY, "P");
+    drawPoint(cvCtx, cvF, cvOriginY, "F");
+    drawPoint(cvCtx, cvC, cvOriginY, "C");
+
+    // 4. Object
+    // Input slider is 50 (left) to 750 (right). 
+    // We want object to move from far left towards mirror.
+    // Let's interpret slider value directly as Object X, but clamp it left of mirror.
+    let objX = parseInt(cvSlider.value);
+    
+    // Prevent object from going BEHIND the mirror for this educational sim
+    if(objX > cvOriginX - 5) objX = cvOriginX - 5; 
+
+    const u = cvOriginX - objX; // Distance object to pole (positive value)
+    
+    // Draw Object Arrow
+    drawArrow(cvCtx, objX, cvOriginY, objX, cvOriginY - objectHeight, "#007bff", 3);
+    cvCtx.fillStyle = "#007bff";
+    cvCtx.fillText("Object", objX - 15, cvOriginY - objectHeight - 5);
+
+    // 5. Image Calculation (Mirror Formula: 1/v + 1/u = 1/f)
+    // Sign Convention: 
+    // Light travels left->right. Pole is origin.
+    // u is negative (left of pole).
+    // f is negative (concave).
+    // Let's work with standard Cartesian relative to Pole at (0,0).
+    // Object x_o = -u
+    // 1/x_i + 1/x_o = 1/-f  => 1/x_i = -1/f - 1/x_o
+    
+    let realU = u; // distance
+    let realF = cvFocalLength;
+    
+    // x_image coordinate relative to pole (Standard sign convention)
+    // 1/v = 1/f - 1/u  (Here f is negative, u is negative)
+    // Let's simpler formula: v = (u*f) / (u-f). 
+    // With sign convention: u = -realU, f = -realF.
+    // v = (-realU * -realF) / (-realU - (-realF)) = (u*f) / (f - u)
+    
+    let v_dist = (realU * realF) / (realU - realF);
+    let m = -v_dist / realU; // Magnification
+    
+    let imgHeight = objectHeight * m;
+    let imgX = cvOriginX - v_dist;
+
+    // Handle Singularity at F
+    let atFocus = Math.abs(realU - realF) < 2;
+
+    if (atFocus) {
+        cvInfo.innerHTML = "<strong>Object at Focus (F):</strong> Image at Infinity (Real/Virtual undefined)";
+        
+        // Ray 1: Parallel -> Thru F
+        drawLine(cvCtx, objX, cvOriginY - objectHeight, cvOriginX, cvOriginY - objectHeight, "#28a745"); // Incident
+        // Reflection extends far
+        let slope1 = (cvOriginY - (cvOriginY - objectHeight)) / (cvF - cvOriginX); // (y2-y1)/(x2-x1) -> Focus is (cvF, 200)
+        // Actually simpler: pass through F
+        // Draw line from (cvOriginX, cvOriginY - objectHeight) through (cvF, cvOriginY)
+        // Extend it way out
+        let dx = cvF - cvOriginX;
+        let dy = cvOriginY - (cvOriginY - objectHeight);
+        let scale = 100;
+        drawLine(cvCtx, cvOriginX, cvOriginY - objectHeight, cvOriginX + dx*scale, (cvOriginY - objectHeight) + dy*scale, "#28a745");
+
+        // Ray 2: Through C (or similar). The prompt asks for specific rays.
+        // Prompt: "Ray passing through F reflecting parallel".
+        // Problem: Object is AT F, can't pass ray through F from top of object easily? 
+        // Actually, physically, a ray going down towards the mirror hitting it such that it passed through F is impossible if vertical.
+        // Standard alternative for "At F" diagram: Ray thru C.
+        // But let's stick to prompt requests where possible. 
+        // Since we can't do "Ray thru F", we usually show parallel reflected rays.
+        
+        // Let's do Ray 2: Directed towards Pole (Angle i = Angle r) just to show parallel nature
+        drawLine(cvCtx, objX, cvOriginY - objectHeight, cvOriginX, cvOriginY, "#28a745");
+        drawLine(cvCtx, cvOriginX, cvOriginY, objX, cvOriginY + objectHeight, "#28a745");
+
+    } else {
+        // Draw Image Arrow
+        // If v_dist is positive (Real, Left side), ImgX < Origin.
+        // If v_dist is negative (Virtual, Right side), ImgX > Origin.
+        
+        let isReal = v_dist > 0;
+        let infoText = "";
+
+        if (isReal) {
+            infoText = `<strong>Real, Inverted</strong>. Magnification: ${Math.abs(m).toFixed(2)}x`;
+            if (Math.abs(realU - 2*realF) < 5) infoText = "<strong>Object at C:</strong> Real, Inverted, Same Size.";
+            drawArrow(cvCtx, imgX, cvOriginY, imgX, cvOriginY - imgHeight, "#dc3545", 3); // -imgHeight because m is negative
+        } else {
+            infoText = "<strong>Virtual, Erect, Magnified</strong>";
+            drawArrow(cvCtx, imgX, cvOriginY, imgX, cvOriginY - imgHeight, "#dc3545", 3); // Dashed? Usually solid arrow, but dashed rays.
+        }
+        cvInfo.innerHTML = infoText;
+
+        /** RAYS **/
+        // Ray 1: Parallel to axis -> Reflects through F
+        // Incident
+        drawLine(cvCtx, objX, cvOriginY - objectHeight, cvOriginX, cvOriginY - objectHeight, "#28a745");
+        
+        // Reflected (From Mirror Hit point through F)
+        // Hit point: (cvOriginX, cvOriginY - objectHeight)
+        // Target: (cvF, cvOriginY)
+        
+        // Calculate vector to extend line
+        let r1_dx = cvF - cvOriginX;
+        let r1_dy = cvOriginY - (cvOriginY - objectHeight);
+        
+        // Draw solid reflected ray
+        let scaleRef = 100;
+        let endX1 = cvOriginX + r1_dx * scaleRef;
+        let endY1 = (cvOriginY - objectHeight) + r1_dy * scaleRef;
+        drawLine(cvCtx, cvOriginX, cvOriginY - objectHeight, endX1, endY1, "#28a745");
+
+        // If Virtual, draw dashed extension backwards
+        if (!isReal) {
+             drawDashedLine(cvCtx, cvOriginX, cvOriginY - objectHeight, imgX, cvOriginY - imgHeight, "#dc3545");
+        }
+
+        // Ray 2: Through F -> Reflects Parallel
+        // Incident: From Tip through F to Mirror
+        // Note: If object is between F and P, the ray "appears" to come from F direction or goes towards F?
+        // Actually, ray goes from Tip towards Mirror passing through F. 
+        // If u < f, we must project backwards from F to Tip to Mirror.
+        
+        let hitY_R2;
+        
+        if (realU > realF) {
+            // Normal case: Tip -> F -> Mirror
+            // Slope from Tip to F
+            let m2 = (cvOriginY - (cvOriginY - objectHeight)) / (cvF - objX);
+            // Find Y at Mirror (x = cvOriginX)
+            hitY_R2 = (cvOriginY - objectHeight) + m2 * (cvOriginX - objX);
+            
+            drawLine(cvCtx, objX, cvOriginY - objectHeight, cvOriginX, hitY_R2, "#28a745");
+        } else {
+            // Virtual case: Tip -> Mirror (aligned with F behind it)
+            // Slope from F to Tip
+            let m2 = ((cvOriginY - objectHeight) - cvOriginY) / (objX - cvF);
+            // Find Y at Mirror (x = cvOriginX)
+            hitY_R2 = cvOriginY + m2 * (cvOriginX - cvF);
+            
+            drawLine(cvCtx, objX, cvOriginY - objectHeight, cvOriginX, hitY_R2, "#28a745");
+            drawDashedLine(cvCtx, objX, cvOriginY - objectHeight, cvF, cvOriginY, "#aaa"); // Alignment trace
+        }
+
+        // Reflected Ray 2: Parallel to axis
+        drawLine(cvCtx, cvOriginX, hitY_R2, -50, hitY_R2, "#28a745");
+        
+        // If Virtual, extend parallel ray backwards
+        if (!isReal) {
+            drawDashedLine(cvCtx, cvOriginX, hitY_R2, imgX, hitY_R2, "#dc3545");
+        }
+    }
+}
+
+// Concave Animation Logic
+let cvDir = 1;
+function animateConcave() {
+    let val = parseInt(cvSlider.value);
+    // Move from left (50) to right (near P ~650)
+    // Range is 50 to 750 (max).
+    // Let's loop it.
+    
+    if(val >= 680) { // Reset when too close
+        cvSlider.value = 50;
+    } else {
+        cvSlider.value = val + 2;
+    }
+    
+    drawConcave();
+    cvAnimId = requestAnimationFrame(animateConcave);
+}
+
+cvBtn.addEventListener('click', () => {
+    if (cvAnimId) {
+        cancelAnimationFrame(cvAnimId);
+        cvAnimId = null;
+        cvBtn.textContent = "Auto Animate";
+    } else {
+        cvBtn.textContent = "Stop";
+        animateConcave();
+    }
+});
+
+cvSlider.addEventListener('input', () => {
+    // Stop animation if user interacts
+    if (cvAnimId) {
+        cancelAnimationFrame(cvAnimId);
+        cvAnimId = null;
+        cvBtn.textContent = "Auto Animate";
+    }
+    drawConcave();
+});
+
+
+/**
+ * CONVEX MIRROR SIMULATION
+ */
+const cxCanvas = document.getElementById('convexCanvas');
+const cxCtx = cxCanvas.getContext('2d');
+const cxSlider = document.getElementById('convexSlider');
+const cxBtn = document.getElementById('btnConvex');
+const cxInfo = document.getElementById('convexInfo');
+
+const cxOriginX = 400; // Mirror Pole at Center
+const cxOriginY = 200;
+const cxFocalLength = 150; 
+const cxF = cxOriginX + cxFocalLength; // Behind mirror (Right)
+const cxC = cxOriginX + 2 * cxFocalLength; // Behind mirror (Right)
+
+let cxAnimId = null;
+
+function drawConvex() {
+    cxCtx.clearRect(0, 0, cxCanvas.width, cxCanvas.height);
+
+    // 1. Axis
+    drawLine(cxCtx, 0, cxOriginY, 800, cxOriginY, "#aaa");
+
+    // 2. Convex Mirror (bulging left)
+    cxCtx.beginPath();
+    // Center is at C (Right side), Radius is 2*f
+    cxCtx.arc(cxOriginX + 2*cxFocalLength, cxOriginY, 2*cxFocalLength, Math.PI - 0.3, Math.PI + 0.3);
+    cxCtx.strokeStyle = "#2c3e50";
+    cxCtx.lineWidth = 4;
+    cxCtx.stroke();
+
+    // Hatching (Inside curve, right side)
+    for(let i = Math.PI - 0.3; i < Math.PI + 0.3; i+=0.05) {
+        let mx = (cxOriginX + 2*cxFocalLength) + 2*cxFocalLength * Math.cos(i);
+        let my = cxOriginY + 2*cxFocalLength * Math.sin(i);
+        drawLine(cxCtx, mx, my, mx + 10, my, "#999");
+    }
+
+    // 3. Points P, F, C (Behind mirror)
+    drawPoint(cxCtx, cxOriginX, cxOriginY, "P");
+    drawPoint(cxCtx, cxF, cxOriginY, "F");
+    drawPoint(cxCtx, cxC, cxOriginY, "C");
+
+    // 4. Object
+    // Slider min 50 max 750. 
+    // Object moves from far left (50) to Pole (400).
+    // Map slider to valid range.
+    let rawVal = parseInt(cxSlider.value);
+    // Mapping: 0 to 100% of slider -> X=50 to X=350
+    let objX = (rawVal / 800) * 350; 
+    if (objX > cxOriginX - 10) objX = cxOriginX - 10;
+    
+    // Position object relative to slider more intuitively
+    objX = rawVal > cxOriginX ? cxOriginX - 20 : rawVal; // Simple clamp
+    if (objX > 380) objX = 380;
+
+    const u = cxOriginX - objX; // Distance (positive)
+    
+    drawArrow(cxCtx, objX, cxOriginY, objX, cxOriginY - objectHeight, "#007bff", 3);
+    cxCtx.fillStyle = "#007bff";
+    cxCtx.fillText("Object", objX - 15, cxOriginY - objectHeight - 5);
+
+    // 5. Image Calculation
+    // Convex: f is positive (+150). u is negative (-u).
+    // 1/v = 1/f - 1/(-u) = 1/f + 1/u
+    // v = (u*f)/(u+f)
+    
+    let v = (u * cxFocalLength) / (u + cxFocalLength);
+    let m = -v / (-u); // m = v/u (since u is neg in formula but here u is dist) -> m = -v/u_coord = -v/-dist = v/dist
+    // Actually magnification m = -v/u_coordinate. u_coord is negative. v is positive. m is positive (Erect).
+    let mag = v/u;
+
+    let imgH = objectHeight * mag;
+    let imgX = cxOriginX + v;
+
+    // Draw Image (Always Virtual)
+    drawArrow(cxCtx, imgX, cxOriginY, imgX, cxOriginY - imgH, "#dc3545", 3);
+    
+    /** RAYS **/
+    // Ray 1: Parallel to axis -> Reflects as if coming from F
+    // Incident
+    drawLine(cxCtx, objX, cxOriginY - objectHeight, cxOriginX, cxOriginY - objectHeight, "#28a745");
+    
+    // Reflected (Diverging from F)
+    // Vector from F to HitPoint(cxOriginX, top)
+    let r1_dx = cxOriginX - cxF;
+    let r1_dy = (cxOriginY - objectHeight) - cxOriginY;
+    
+    // Draw reflected ray (solid) outwards to left
+    // We need to extend the line defined by F -> HitPoint
+    // Equation: y - y1 = m(x - x1)
+    let slope1 = ((cxOriginY - objectHeight) - cxOriginY) / (cxOriginX - cxF);
+    
+    // Draw solid ray going up-left
+    let extX = cxOriginX - 200;
+    let extY = (cxOriginY - objectHeight) - slope1 * 200;
+    drawLine(cxCtx, cxOriginX, cxOriginY - objectHeight, extX, extY, "#28a745");
+
+    // Draw dashed ray going back to F
+    drawDashedLine(cxCtx, cxOriginX, cxOriginY - objectHeight, cxF, cxOriginY, "#dc3545");
+
+
+    // Ray 2: Directed towards C -> Reflects back along same path
+    // Target is C.
+    // Incident: Tip -> Mirror (aiming at C)
+    // Find intersection with x=cxOriginX
+    // Slope from Tip to C
+    let slope2 = (cxOriginY - (cxOriginY - objectHeight)) / (cxC - objX);
+    let hitY2 = (cxOriginY - objectHeight) + slope2 * (cxOriginX - objX);
+
+    drawLine(cxCtx, objX, cxOriginY - objectHeight, cxOriginX, hitY2, "#28a745");
+
+    // Reflected: Back towards object
+    drawLine(cxCtx, cxOriginX, hitY2, objX - 50, hitY2 - slope2 * 50, "#28a745");
+
+    // Virtual extension: To C
+    drawDashedLine(cxCtx, cxOriginX, hitY2, cxC, cxOriginY, "#dc3545");
+}
+
+function animateConvex() {
+    let val = parseInt(cxSlider.value);
+    if(val >= 380) {
+        cxSlider.value = 50;
+    } else {
+        cxSlider.value = val + 2;
+    }
+    drawConvex();
+    cxAnimId = requestAnimationFrame(animateConvex);
+}
+
+cxBtn.addEventListener('click', () => {
+    if (cxAnimId) {
+        cancelAnimationFrame(cxAnimId);
+        cxAnimId = null;
+        cxBtn.textContent = "Auto Animate";
+    } else {
+        cxBtn.textContent = "Stop";
+        animateConvex();
+    }
+});
+
+cxSlider.addEventListener('input', () => {
+    if (cxAnimId) {
+        cancelAnimationFrame(cxAnimId);
+        cxAnimId = null;
+        cxBtn.textContent = "Auto Animate";
+    }
+    drawConvex();
+});
+
+
+// Initial Draw
+drawConcave();
+drawConvex();
+
+</script>
+</body>
+</html>
